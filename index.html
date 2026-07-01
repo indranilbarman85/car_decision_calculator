@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Car Decision Lab — Lease vs Finance, New vs Used</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  :root{
+    --paper:#FAF8F5;--ink:#1E1B18;--muted:#6B655E;--line:#E4DFD8;
+    --red:#A6192E;--green:#1B7A5A;--amber:#B45309;--card:#fff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1080px;margin:0 auto;padding:30px 20px 70px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--red);margin:0 0 6px;}
+  h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;}
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 26px;max-width:70ch;line-height:1.5;}
+  h2{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;letter-spacing:.01em;margin:0 0 12px;display:flex;align-items:center;gap:9px;}
+  h2 .num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#fff;background:var(--ink);border-radius:5px;padding:2px 6px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin-bottom:22px;}
+
+  /* form */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}
+  label.f{display:block;}
+  label.f .l{display:flex;justify-content:space-between;font-size:12px;font-weight:500;margin-bottom:5px;color:#3a352f;}
+  label.f .l .hint{color:var(--muted);font-weight:400;font-size:10.5px;}
+  .iw{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:#FCFBF9;overflow:hidden;}
+  .iw:focus-within{border-color:var(--red);box-shadow:0 0 0 3px rgba(166,25,46,.10);}
+  .iw .af{padding:0 8px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--muted);}
+  .iw .af.suf{border-left:1px solid var(--line);}
+  .iw input,.iw select{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:8px 9px;font-family:'IBM Plex Mono',monospace;font-size:13.5px;color:var(--ink);}
+  .iw input::-webkit-outer-spin-button,.iw input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  select{-webkit-appearance:none;appearance:none;cursor:pointer;}
+
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:0;background:#FCFBF9;padding:8px 14px;font-family:'Inter';font-size:12.5px;font-weight:500;color:var(--muted);cursor:pointer;}
+  .seg button.on{background:var(--ink);color:#fff;}
+
+  .row-controls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:14px;}
+  .btn{border:0;border-radius:9px;padding:10px 16px;font-family:'Inter';font-size:13px;font-weight:600;cursor:pointer;}
+  .btn.primary{background:var(--red);color:#fff;}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .btn.dark{background:var(--ink);color:#fff;}
+  .btn:disabled{opacity:.45;cursor:default;}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;}
+
+  /* scenario chips */
+  .scen-list{display:flex;flex-direction:column;gap:9px;}
+  .scen{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#FCFBF9;}
+  .dot{width:11px;height:11px;border-radius:50%;flex:none;}
+  .scen .nm{font-weight:600;font-size:13.5px;}
+  .scen .meta{font-size:11.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-left:2px;}
+  .scen .sp{flex:1;}
+  .scen .mini{background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;font-weight:600;padding:4px 6px;border-radius:6px;}
+  .scen .mini:hover{color:var(--ink);background:#efeae3;}
+  .scen .mini.del:hover{color:var(--red);}
+  .empty{color:var(--muted);font-size:13px;font-style:italic;padding:6px 2px;}
+
+  /* tenure toggles */
+  .ten{display:flex;flex-wrap:wrap;gap:8px;}
+  .ten button{border:1px solid var(--line);background:#FCFBF9;border-radius:999px;padding:7px 14px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--muted);cursor:pointer;}
+  .ten button.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .metric-seg{margin-left:auto;}
+
+  /* table */
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;}
+  table{border-collapse:collapse;width:100%;font-size:13px;}
+  th,td{text-align:right;padding:10px 12px;white-space:nowrap;}
+  th{font-family:'Inter';font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:#F4F0EA;border-bottom:1px solid var(--line);position:sticky;top:0;}
+  th.l,td.l{text-align:left;}
+  td{font-family:'IBM Plex Mono',monospace;border-bottom:1px solid #F0EBE4;}
+  tr.grp td{background:#F7F3ED;font-family:'Space Grotesk';font-weight:600;font-size:12px;letter-spacing:.03em;color:var(--ink);text-align:left;}
+  td .nm{font-family:'Inter';font-weight:600;}
+  td .badge{font-size:10px;font-family:'IBM Plex Mono';color:var(--muted);}
+  td.win{color:var(--green);font-weight:600;position:relative;}
+  td.win::before{content:"◆";font-size:9px;margin-right:5px;color:var(--green);}
+  .flag{font-size:10.5px;color:var(--amber);font-family:'Inter';}
+
+  .foot{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:20px;border-top:1px solid var(--line);padding-top:16px;}
+  .foot b{color:#3a352f;}
+  .save-note{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono';margin-top:10px;}
+  .hidden{display:none;}
+  @media(max-width:600px){h1{font-size:26px;}.metric-seg{margin-left:0;width:100%;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Car Decision Lab</p>
+  <h1>New or used · lease or finance · how long to keep it</h1>
+  <p class="sub">Build as many scenarios as you like, then compare them side by side on the three things that matter — monthly cash flow, total cost to own, and what the car is worth when you sell — across whatever holding periods you choose. Everything saves to a file you control, and exports to Excel.</p>
+
+  <!-- 1. BUILD -->
+  <div class="card">
+    <h2><span class="num">1</span> Build a scenario</h2>
+    <div class="row-controls">
+      <div>
+        <div class="l" style="font-size:12px;font-weight:500;margin-bottom:5px;color:#3a352f;">Deal type</div>
+        <div class="seg" id="segType">
+          <button data-type="finance" class="on">Finance</button>
+          <button data-type="lease">Lease</button>
+        </div>
+      </div>
+      <div>
+        <div class="l" style="font-size:12px;font-weight:500;margin-bottom:5px;color:#3a352f;">Condition</div>
+        <div class="seg" id="segCond">
+          <button data-cond="used" class="on">Used</button>
+          <button data-cond="new">New</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" id="formGrid"></div>
+
+    <div class="btnrow">
+      <button class="btn primary" id="saveBtn">Save scenario</button>
+      <button class="btn ghost" id="clearBtn">Clear form</button>
+    </div>
+  </div>
+
+  <!-- 2. SCENARIOS -->
+  <div class="card">
+    <h2><span class="num">2</span> Your scenarios</h2>
+    <div class="scen-list" id="scenList"></div>
+    <div class="btnrow">
+      <button class="btn dark" id="xlsxBtn">Export to Excel</button>
+      <button class="btn ghost" id="jsonBtn">Export to file (JSON)</button>
+      <button class="btn ghost" id="importBtn">Import file</button>
+      <input type="file" id="importInput" accept="application/json" class="hidden" />
+    </div>
+    <p class="save-note" id="saveNote"></p>
+  </div>
+
+  <!-- 3. COMPARE -->
+  <div class="card">
+    <h2><span class="num">3</span> Compare — holding periods &amp; metric</h2>
+    <div class="row-controls" style="margin-bottom:16px;">
+      <div class="ten" id="tenList"></div>
+      <div class="metric-seg">
+        <div class="seg" id="segMetric">
+          <button data-m="net" class="on">Net cost</button>
+          <button data-m="monthly">Monthly</button>
+          <button data-m="value">Value at sale</button>
+          <button data-m="all">All</button>
+        </div>
+      </div>
+    </div>
+    <div class="tblwrap"><table id="cmpTable"></table></div>
+    <p class="foot" id="footNote"></p>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Car Decision Lab — vanilla JS, single file, GitHub-ready
+   ============================================================ */
+
+const PALETTE = ["#A6192E","#1B7A5A","#B45309","#2563EB","#7C3AED","#0891B2","#BE185D","#4D7C0F"];
+const STORE_KEY = "carDecisionLab.v1";
+
+// ---------- finance math ----------
+const amort = (P, aprPct, n) => {
+  if (P <= 0 || n <= 0) return 0;
+  const r = aprPct/100/12;
+  return r === 0 ? P/n : (P*r)/(1 - Math.pow(1+r, -n));
+};
+const balanceAt = (P, aprPct, n, k) => {
+  if (P <= 0) return 0;
+  const r = aprPct/100/12, pay = amort(P, aprPct, n), kk = Math.min(k, n);
+  if (r === 0) return Math.max(0, P - pay*kk);
+  return Math.max(0, P*Math.pow(1+r,kk) - pay*((Math.pow(1+r,kk)-1)/r));
+};
+const money = n => (isFinite(n)?n:0).toLocaleString("en-CA",{style:"currency",currency:"CAD",maximumFractionDigits:0});
+
+// Evaluate one scenario at holding period H (months)
+function evaluate(s, H){
+  const t = (s.hst||0)/100;
+  if (s.type === "lease"){
+    const adjCap = s.price + s.fees - s.down;
+    const dep = Math.max(0,(adjCap - s.residual)/s.term);
+    const rent = Math.max(0,(adjCap + s.residual)*(s.apr/2400));
+    const monthly = (dep+rent)*(1+t);
+    const nPaid = Math.min(H, s.term);
+    const cash = s.down*(1+t) + monthly*nPaid;
+    let flag = "";
+    if (H < s.term) flag = "mid-lease (still owe "+(s.term-H)+"mo)";
+    else if (H > s.term) flag = "lease ended at "+s.term+"mo";
+    return { monthly, cash, value:0, equity:0, net:cash, flag };
+  } else {
+    const base = s.price + s.fees;
+    const principal = base + base*t - s.down;
+    const monthly = amort(principal, s.apr, s.term);
+    const yrs = H/12;
+    const value = s.price * Math.pow(1 - (s.depRate||0)/100, yrs);
+    const nPaid = Math.min(H, s.term);
+    const cash = s.down + monthly*nPaid;
+    const bal = balanceAt(principal, s.apr, s.term, H);
+    const equity = value - bal;
+    const net = cash - equity;
+    const flag = H > s.term ? "loan paid off" : "";
+    return { monthly, cash, value, equity, net, flag };
+  }
+}
+
+// ---------- field schema ----------
+const FIELDS = {
+  common: [
+    ["name","Scenario name","text","",""],
+    ["price","Price / cap cost","num","$",""],
+    ["fees","Freight + fees","num","$",""],
+    ["down","Down payment","num","$",""],
+    ["apr","APR","num","","%"],
+    ["term","Term","num","","mo"],
+    ["hst","Sales tax","num","","%"],
+  ],
+  finance: [["depRate","Depreciation / yr","num","","%"]],
+  lease:   [["residual","Residual value","num","$",""]],
+};
+
+// ---------- state ----------
+let state = { type:"finance", cond:"used", editingId:null };
+let scenarios = [];
+let tenures = [24,36,48,60];
+const ALL_TENURES = [12,24,36,48,60,72,84];
+let metric = "net";
+
+// ---------- persistence (graceful when blocked) ----------
+let storageOK = true;
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({scenarios,tenures})); }
+  catch(e){ storageOK = false; }
+  renderSaveNote();
+}
+function load(){
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw){ const d = JSON.parse(raw); scenarios = d.scenarios||[]; tenures = d.tenures||tenures; }
+  } catch(e){ storageOK = false; }
+}
+
+// ---------- form ----------
+function buildForm(){
+  const grid = document.getElementById("formGrid");
+  grid.innerHTML = "";
+  const fields = [...FIELDS.common.slice(0,6), ...(FIELDS[state.type]||[]), FIELDS.common[6]];
+  fields.forEach(([key,label,kind,pre,suf])=>{
+    const wrap = document.createElement("label");
+    wrap.className = "f";
+    const hint = (key==="depRate") ? "used est. ~10-14%" : (key==="residual") ? "dealer's $ buyback" : "";
+    wrap.innerHTML = `<span class="l">${label}${hint?`<span class="hint">${hint}</span>`:""}</span>
+      <span class="iw">${pre?`<span class="af">${pre}</span>`:""}
+      <input id="fld_${key}" type="${kind==='num'?'number':'text'}" step="${key==='apr'||key==='depRate'?'0.1':(key==='hst'?'1':(kind==='num'?'100':''))}" />
+      ${suf?`<span class="af suf">${suf}</span>`:""}</span>`;
+    grid.appendChild(wrap);
+  });
+  // restore values if editing
+  const s = state.editingId ? scenarios.find(x=>x.id===state.editingId) : null;
+  const defs = s || defaultsFor(state.type, state.cond);
+  Object.keys(defs).forEach(k=>{ const el=document.getElementById("fld_"+k); if(el) el.value = defs[k]; });
+}
+function defaultsFor(type, cond){
+  const base = { name:"", hst:13, down:0 };
+  if (type==="finance"){
+    return cond==="used"
+      ? {...base, name:"Used — finance", price:50000, fees:1000, apr:4.99, term:60, depRate:12}
+      : {...base, name:"New — finance",  price:64000, fees:3000, apr:5.99, term:84, depRate:14};
+  } else {
+    return cond==="used"
+      ? {...base, name:"Used — lease", price:48000, fees:2500, apr:3.5, term:36, residual:26000}
+      : {...base, name:"New — lease",  price:64000, fees:3000, apr:2,   term:36, residual:37000};
+  }
+}
+function readForm(){
+  const type = state.type;
+  const keys = ["name","price","fees","down","apr","term","hst", type==="finance"?"depRate":"residual"];
+  const o = { type, cond:state.cond };
+  keys.forEach(k=>{
+    const el = document.getElementById("fld_"+k);
+    o[k] = k==="name" ? (el.value.trim()||defaultsFor(type,state.cond).name) : parseFloat(el.value||0);
+  });
+  return o;
+}
+
+// ---------- scenario list ----------
+function renderScenarios(){
+  const list = document.getElementById("scenList");
+  if (!scenarios.length){ list.innerHTML = `<div class="empty">No scenarios yet — build one above and hit Save.</div>`; return; }
+  list.innerHTML = "";
+  scenarios.forEach((s,i)=>{
+    const color = PALETTE[i%PALETTE.length];
+    const meta = s.type==="lease"
+      ? `lease · ${money(s.price)} · ${s.apr}% · ${s.term}mo · resid ${money(s.residual)}`
+      : `finance · ${money(s.price)} · ${s.apr}% · ${s.term}mo · dep ${s.depRate}%/yr`;
+    const row = document.createElement("div");
+    row.className = "scen";
+    row.innerHTML = `<span class="dot" style="background:${color}"></span>
+      <span><span class="nm">${s.name}</span> <span class="meta">${meta}</span></span>
+      <span class="sp"></span>
+      <button class="mini" data-edit="${s.id}">Edit</button>
+      <button class="mini del" data-del="${s.id}">Delete</button>`;
+    list.appendChild(row);
+  });
+}
+
+// ---------- tenure toggles ----------
+function renderTenures(){
+  const el = document.getElementById("tenList");
+  el.innerHTML = "";
+  ALL_TENURES.forEach(m=>{
+    const b = document.createElement("button");
+    b.textContent = m+"mo";
+    if (tenures.includes(m)) b.className = "on";
+    b.onclick = ()=>{
+      if (tenures.includes(m)) tenures = tenures.filter(x=>x!==m);
+      else tenures = [...tenures, m].sort((a,b)=>a-b);
+      if (!tenures.length) tenures=[36];
+      save(); renderTenures(); renderTable();
+    };
+    el.appendChild(b);
+  });
+}
+
+// ---------- comparison table ----------
+function renderTable(){
+  const tbl = document.getElementById("cmpTable");
+  if (!scenarios.length){ tbl.innerHTML = `<tr><td class="l empty" style="border:0">Add scenarios to see the comparison.</td></tr>`; return; }
+
+  const cols = metric==="all"
+    ? [["monthly","Monthly"],["cash","Total cash"],["value","Value at sale"],["net","Net cost"]]
+    : metric==="monthly" ? [["monthly","Monthly payment"]]
+    : metric==="value"   ? [["value","Car value at sale"],["equity","Equity (after loan)"]]
+    :                      [["monthly","Monthly"],["net","Net cost to own"]];
+
+  let html = "<thead><tr><th class='l'>Scenario</th>";
+  cols.forEach(c=> html += `<th>${c[1]}</th>`);
+  html += "<th class='l'>Notes</th></tr></thead><tbody>";
+
+  tenures.forEach(H=>{
+    // find best net cost this tenure (lower = better)
+    const nets = scenarios.map(s=>evaluate(s,H).net);
+    const best = Math.min(...nets);
+    html += `<tr class="grp"><td colspan="${cols.length+2}">Keep for ${H} months (${(H/12).toFixed(1)} yrs)</td></tr>`;
+    scenarios.forEach((s,i)=>{
+      const r = evaluate(s,H);
+      const color = PALETTE[i%PALETTE.length];
+      html += `<tr><td class="l"><span class="nm">${s.name}</span><br><span class="badge">${s.type} · ${s.cond}</span></td>`;
+      cols.forEach(c=>{
+        const val = r[c[0]];
+        const isWin = c[0]==="net" && Math.abs(val-best)<1e-6 && scenarios.length>1;
+        html += `<td class="${isWin?'win':''}">${money(val)}</td>`;
+      });
+      html += `<td class="l"><span class="flag">${r.flag||""}</span></td></tr>`;
+    });
+  });
+  html += "</tbody>";
+  tbl.innerHTML = html;
+}
+
+// ---------- exports ----------
+function tidyRows(){
+  const rows = [];
+  tenures.forEach(H=>{
+    scenarios.forEach(s=>{
+      const r = evaluate(s,H);
+      rows.push({
+        "Holding (mo)":H, "Holding (yrs)":+(H/12).toFixed(2),
+        "Scenario":s.name, "Type":s.type, "Condition":s.cond,
+        "Monthly payment":Math.round(r.monthly),
+        "Total cash paid":Math.round(r.cash),
+        "Car value at sale":Math.round(r.value),
+        "Equity after loan":Math.round(r.equity),
+        "Net cost to own":Math.round(r.net),
+        "Notes":r.flag||""
+      });
+    });
+  });
+  return rows;
+}
+function inputRows(){
+  return scenarios.map(s=>({
+    "Scenario":s.name,"Type":s.type,"Condition":s.cond,
+    "Price / cap cost":s.price,"Freight + fees":s.fees,"Down payment":s.down,
+    "APR %":s.apr,"Term (mo)":s.term,"Sales tax %":s.hst,
+    "Residual $":s.type==="lease"?s.residual:"","Depreciation %/yr":s.type==="finance"?s.depRate:""
+  }));
+}
+function exportXlsx(){
+  if (!scenarios.length){ alert("Add at least one scenario first."); return; }
+  const wb = XLSX.utils.book_new();
+  const wsI = XLSX.utils.json_to_sheet(inputRows());
+  const wsC = XLSX.utils.json_to_sheet(tidyRows());
+  XLSX.utils.book_append_sheet(wb, wsI, "Scenarios");
+  XLSX.utils.book_append_sheet(wb, wsC, "Comparison");
+  XLSX.writeFile(wb, "car-decision-lab.xlsx");
+}
+function exportJson(){
+  const blob = new Blob([JSON.stringify({scenarios,tenures},null,2)],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "car-decision-lab.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+function importJson(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try {
+      const d = JSON.parse(e.target.result);
+      if (Array.isArray(d.scenarios)) scenarios = d.scenarios.map(s=>({...s, id:s.id||crypto.randomUUID()}));
+      if (Array.isArray(d.tenures) && d.tenures.length) tenures = d.tenures;
+      save(); renderAll();
+    } catch(err){ alert("Couldn't read that file — is it a Car Decision Lab JSON export?"); }
+  };
+  reader.readAsText(file);
+}
+
+// ---------- notes ----------
+function renderSaveNote(){
+  const el = document.getElementById("saveNote");
+  el.textContent = storageOK
+    ? "Saved automatically to this browser. Use Export to file for a copy you can move or back up."
+    : "Heads up: this environment blocks browser storage, so scenarios live in memory only here. Use Export to file to keep them — persistence works when you open the file locally or host it on GitHub.";
+}
+function renderFoot(){
+  document.getElementById("footNote").innerHTML =
+    `<b>Reading it:</b> ◆ marks the lowest net cost at each holding period. <b>Net cost to own</b> = every dollar you pay in, minus the equity you'd recover by selling — so lease and finance totals are directly comparable. Lease value at sale is $0 because you return the car; keeping a lease past its term shows a note since you'd need a new deal. Finance resale is modelled from your price and depreciation rate. It's a planning tool, not financial advice — plug in your real quotes.`;
+}
+
+// ---------- wire up ----------
+function renderAll(){ buildForm(); renderScenarios(); renderTenures(); renderTable(); renderSaveNote(); renderFoot(); }
+
+document.querySelectorAll("#segType button").forEach(b=> b.onclick=()=>{
+  state.type = b.dataset.type; state.editingId=null;
+  document.querySelectorAll("#segType button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  buildForm();
+});
+document.querySelectorAll("#segCond button").forEach(b=> b.onclick=()=>{
+  state.cond = b.dataset.cond; state.editingId=null;
+  document.querySelectorAll("#segCond button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  buildForm();
+});
+document.querySelectorAll("#segMetric button").forEach(b=> b.onclick=()=>{
+  metric = b.dataset.m;
+  document.querySelectorAll("#segMetric button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  renderTable();
+});
+document.getElementById("saveBtn").onclick = ()=>{
+  const o = readForm();
+  if (state.editingId){
+    const idx = scenarios.findIndex(x=>x.id===state.editingId);
+    scenarios[idx] = {...o, id:state.editingId};
+    state.editingId = null;
+  } else {
+    scenarios.push({...o, id:crypto.randomUUID()});
+  }
+  save(); renderScenarios(); renderTable(); buildForm();
+};
+document.getElementById("clearBtn").onclick = ()=>{ state.editingId=null; buildForm(); };
+document.getElementById("scenList").addEventListener("click", e=>{
+  const ed = e.target.dataset.edit, dl = e.target.dataset.del;
+  if (ed){
+    const s = scenarios.find(x=>x.id===ed);
+    state.type=s.type; state.cond=s.cond; state.editingId=ed;
+    document.querySelectorAll("#segType button").forEach(x=>x.classList.toggle("on",x.dataset.type===s.type));
+    document.querySelectorAll("#segCond button").forEach(x=>x.classList.toggle("on",x.dataset.cond===s.cond));
+    buildForm(); window.scrollTo({top:0,behavior:"smooth"});
+  }
+  if (dl){ scenarios = scenarios.filter(x=>x.id!==dl); save(); renderScenarios(); renderTable(); }
+});
+document.getElementById("xlsxBtn").onclick = exportXlsx;
+document.getElementById("jsonBtn").onclick = exportJson;
+document.getElementById("importBtn").onclick = ()=> document.getElementById("importInput").click();
+document.getElementById("importInput").onchange = e=>{ if(e.target.files[0]) importJson(e.target.files[0]); };
+
+// ---------- seed on first run ----------
+function seed(){
+  const mk = (o)=>({...o, id:crypto.randomUUID()});
+  scenarios = [
+    mk({name:"Used 2025 GT — finance", type:"finance", cond:"used", price:50000, fees:1000, down:0, apr:4.99, term:60, hst:13, depRate:12}),
+    mk({name:"New 2026 GT — lease 2%", type:"lease", cond:"new", price:64000, fees:3000, down:0, apr:2, term:36, hst:13, residual:37000}),
+    mk({name:"New 2026 GT — finance",  type:"finance", cond:"new", price:64000, fees:3000, down:0, apr:5.99, term:84, hst:13, depRate:14}),
+  ];
+}
+
+// ---------- boot ----------
+load();
+if (!scenarios.length) seed();
+renderAll();
+</script>
+</body>
+</html>
